@@ -1,0 +1,294 @@
+[
+  {
+    "benchmark": "asian_option_mc",
+    "category": "Computational Finance",
+    "cuda_kernel": "computeValue",
+    "description": "Monte Carlo simulation of arithmetic-average Asian call option price over geometric Brownian motion paths with present-value discounting.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/MC_SingleAsianOptionP/src/pricingengine.cu",
+      "cpp/2_Concepts_and_Techniques/MC_SingleAsianOptionP/inc/pricingengine.h",
+      "cpp/2_Concepts_and_Techniques/MC_SingleAsianOptionP/inc/asianoption.h",
+      "cpp/2_Concepts_and_Techniques/MC_SingleAsianOptionP/inc/cudasharedmem.h"
+    ],
+    "primary_file": "asian_option_mc/src/pricingengine.cu",
+    "files": [
+      "asian_option_mc/src/pricingengine.cu",
+      "asian_option_mc/inc/pricingengine.h",
+      "asian_option_mc/inc/asianoption.h",
+      "asian_option_mc/inc/cudasharedmem.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "binomial_options",
+    "category": "Computational Finance",
+    "cuda_kernel": "binomialOptionsKernel",
+    "description": "American/European call option valuation using a recombining binomial tree lattice with 2,048-step backward induction dynamic programming.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/binomialOptions/binomialOptions_kernel.cu",
+      "cpp/5_Domain_Specific/binomialOptions/binomialOptions_common.h",
+      "cpp/5_Domain_Specific/binomialOptions/realtype.h"
+    ],
+    "primary_file": "binomial_options/binomialOptions_kernel.cu",
+    "files": [
+      "binomial_options/binomialOptions_kernel.cu",
+      "binomial_options/binomialOptions_common.h",
+      "binomial_options/realtype.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "sobol_qrng",
+    "category": "Computational Finance / Bitwise",
+    "cuda_kernel": "sobolGPU_kernel",
+    "description": "Sobol quasi-random number sequence generator using Gray code bitwise XOR operations across 32 direction numbers per dimension.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/SobolQRNG/sobol_gpu.cu",
+      "cpp/5_Domain_Specific/SobolQRNG/sobol.h",
+      "cpp/5_Domain_Specific/SobolQRNG/sobol_gpu.h"
+    ],
+    "primary_file": "sobol_qrng/sobol_gpu.cu",
+    "files": [
+      "sobol_qrng/sobol_gpu.cu",
+      "sobol_qrng/sobol.h",
+      "sobol_qrng/sobol_gpu.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "bilateral_filter",
+    "category": "Image Processing",
+    "cuda_kernel": "d_bilateral_filter",
+    "description": "2D non-linear edge-preserving bilateral filter combining spatial Gaussian domain weights and intensity Euclidean range weights with clamped (edge) boundaries.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/bilateralFilter/bilateral_kernel.cu"
+    ],
+    "primary_file": "bilateral_filter/bilateral_kernel.cu",
+    "files": [
+      "bilateral_filter/bilateral_kernel.cu"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "image_denoising_nlm",
+    "category": "Image Processing",
+    "cuda_kernel": "NLM",
+    "description": "2D Non-Local Means (NLM) adaptive image denoising computing patch similarity distances across a search window with threshold counting and LERP blending.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/imageDenoising/imageDenoising_nlm_kernel.cuh",
+      "cpp/2_Concepts_and_Techniques/imageDenoising/imageDenoising.h"
+    ],
+    "primary_file": "image_denoising_nlm/imageDenoising_nlm_kernel.cuh",
+    "files": [
+      "image_denoising_nlm/imageDenoising_nlm_kernel.cuh",
+      "image_denoising_nlm/imageDenoising.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "separable_convolution",
+    "category": "Image Processing",
+    "cuda_kernel": "convolutionRowsKernel",
+    "description": "2D separable spatial convolution performing sequential 17-tap horizontal row filtering and vertical column filtering with zero-padded halos.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/convolutionSeparable/convolutionSeparable.cu",
+      "cpp/2_Concepts_and_Techniques/convolutionSeparable/convolutionSeparable_common.h"
+    ],
+    "primary_file": "separable_convolution/convolutionSeparable.cu",
+    "files": [
+      "separable_convolution/convolutionSeparable.cu",
+      "separable_convolution/convolutionSeparable_common.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "dct8x8",
+    "category": "Signal & Image Processing",
+    "cuda_kernel": "CUDAkernel2DCT",
+    "description": "Blocked 8x8 2D Discrete Cosine Transform (DCT-II) separating each spatial block via orthogonal cosine basis matrix multiplications.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/dct8x8/dct8x8_kernel2.cuh",
+      "cpp/2_Concepts_and_Techniques/dct8x8/Common.h"
+    ],
+    "primary_file": "dct8x8/dct8x8_kernel2.cuh",
+    "files": [
+      "dct8x8/dct8x8_kernel2.cuh",
+      "dct8x8/Common.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "dwt_haar_1d",
+    "category": "Signal Processing",
+    "cuda_kernel": "dwtHaar1D",
+    "description": "Multi-level 1D Discrete Wavelet Transform (DWT) using the Haar basis across batched 1D signals, decomposing into hierarchical approximation and detail coefficients.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/dwtHaar1D/dwtHaar1D_kernel.cuh"
+    ],
+    "primary_file": "dwt_haar_1d/dwtHaar1D_kernel.cuh",
+    "files": [
+      "dwt_haar_1d/dwtHaar1D_kernel.cuh"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "fast_walsh_transform",
+    "category": "Signal Processing",
+    "cuda_kernel": "fwtBatch1Kernel",
+    "description": "Batched 1D Fast Walsh-Hadamard Transform (FWHT) executing butterfly stages of radix-2 additions and subtractions without twiddle multiplications.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/fastWalshTransform/fastWalshTransform_kernel.cuh"
+    ],
+    "primary_file": "fast_walsh_transform/fastWalshTransform_kernel.cuh",
+    "files": [
+      "fast_walsh_transform/fastWalshTransform_kernel.cuh"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "fdtd3d_stencil",
+    "category": "Stencil / PDE Solvers",
+    "cuda_kernel": "FiniteDifferencesKernel",
+    "description": "3D 25-point star acoustic wave finite-difference time-domain (FDTD) stencil of radius 4 updating interior volume elements while preserving boundary halos.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/FDTD3d/inc/FDTD3dGPUKernel.cuh",
+      "cpp/5_Domain_Specific/FDTD3d/inc/FDTD3dGPU.h",
+      "cpp/5_Domain_Specific/FDTD3d/inc/FDTD3d.h"
+    ],
+    "primary_file": "fdtd3d_stencil/FDTD3dGPUKernel.cuh",
+    "files": [
+      "fdtd3d_stencil/FDTD3dGPUKernel.cuh",
+      "fdtd3d_stencil/FDTD3dGPU.h",
+      "fdtd3d_stencil/FDTD3d.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "optical_flow_jacobi",
+    "category": "Stencil / Computer Vision",
+    "cuda_kernel": "JacobiIteration",
+    "description": "Horn-Schunck variational optical flow Jacobi relaxation step updating horizontal and vertical displacement fields via 4-neighbor spatial averages coupled with image derivatives.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/HSOpticalFlow/solverKernel.cuh",
+      "cpp/5_Domain_Specific/HSOpticalFlow/common.h"
+    ],
+    "primary_file": "optical_flow_jacobi/solverKernel.cuh",
+    "files": [
+      "optical_flow_jacobi/solverKernel.cuh",
+      "optical_flow_jacobi/common.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "nbody_simulation",
+    "category": "Physics Simulation",
+    "cuda_kernel": "integrateBodies",
+    "description": "All-pairs gravitational N-body simulation computing pairwise softening-regularized inverse-square forces and leapfrog Euler integration.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/5_Domain_Specific/nbody/bodysystemcuda.cu",
+      "cpp/5_Domain_Specific/nbody/bodysystem.h"
+    ],
+    "primary_file": "nbody_simulation/bodysystemcuda.cu",
+    "files": [
+      "nbody_simulation/bodysystemcuda.cu",
+      "nbody_simulation/bodysystem.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "bitonic_sort",
+    "category": "Parallel Primitives",
+    "cuda_kernel": "bitonicSortShared",
+    "description": "Batched parallel Bitonic sorting network sorting key-value pairs in ascending order along the last axis across comparator stages.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/sortingNetworks/bitonicSort.cu",
+      "cpp/2_Concepts_and_Techniques/sortingNetworks/sortingNetworks_common.cuh",
+      "cpp/2_Concepts_and_Techniques/sortingNetworks/sortingNetworks_common.h"
+    ],
+    "primary_file": "bitonic_sort/bitonicSort.cu",
+    "files": [
+      "bitonic_sort/bitonicSort.cu",
+      "bitonic_sort/sortingNetworks_common.cuh",
+      "bitonic_sort/sortingNetworks_common.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "histogram_256",
+    "category": "Parallel Primitives",
+    "cuda_kernel": "histogram256Kernel",
+    "description": "256-bin byte histogram unpacking four 8-bit unsigned bytes ([7:0], [15:8], [23:16], [31:24]) from each 32-bit word and accumulating exact bin counts.",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/histogram/histogram256.cu",
+      "cpp/2_Concepts_and_Techniques/histogram/histogram_common.h"
+    ],
+    "primary_file": "histogram_256/histogram256.cu",
+    "files": [
+      "histogram_256/histogram256.cu",
+      "histogram_256/histogram_common.h"
+    ],
+    "notes": ""
+  },
+  {
+    "benchmark": "prefix_scan",
+    "category": "Parallel Primitives",
+    "cuda_kernel": "scanExclusiveShared",
+    "description": "Batched exclusive parallel prefix sum (scan) across 2,048-element rows using a work-efficient tree reduction (upsweep + downsweep).",
+    "source_repo": "NVIDIA/cuda-samples",
+    "source_commit": "0ec046d5e99d7214cc8e9fbac2cc1e66f3019878",
+    "source_paths": [
+      "cpp/2_Concepts_and_Techniques/scan/scan.cu",
+      "cpp/2_Concepts_and_Techniques/scan/scan_common.h"
+    ],
+    "primary_file": "prefix_scan/scan.cu",
+    "files": [
+      "prefix_scan/scan.cu",
+      "prefix_scan/scan_common.h"
+    ],
+    "notes": "NVIDIA/cuda-samples places scanExclusiveShared in cpp/2_Concepts_and_Techniques/scan/scan.cu (there is no scan_kernel.cuh)."
+  },
+  {
+    "benchmark": "vector_norm",
+    "category": "ML Primitives / Reduction",
+    "cuda_kernel": "RowwiseMomentsCUDAKernel<rms_norm=true>",
+    "description": "Row-wise Root Mean Square Layer Normalization (RMSNorm).",
+    "source_repo": "pytorch/pytorch",
+    "source_commit": "f18c9c7811cfd7e5d9558e3f0df8e01e2e8d8a3b",
+    "source_paths": [
+      "aten/src/ATen/native/cuda/layer_norm_kernel.cu"
+    ],
+    "primary_file": "vector_norm/layer_norm_kernel.cu",
+    "files": [
+      "vector_norm/layer_norm_kernel.cu"
+    ],
+    "notes": "Uses PyTorch ATen's layer_norm_kernel.cu implementing RowwiseMomentsCUDAKernel<T, T_ACC, rms_norm> (BSD-3-Clause) rather than NVIDIA/cuda-samples vectorAdd.cu."
+  }
+]

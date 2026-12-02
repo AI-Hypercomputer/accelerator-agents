@@ -55,7 +55,7 @@ bash prepare_maxkernel.sh
 
 **What the setup script does automatically:**
 1. **Python Environment Setup**: Prompts to create and activate a `.venv` virtual environment (or uses your active Python environment).
-2. **Dependency Installation**: Installs all required packages from `dependency/main_requirements.txt` and `dependency/agent_requirements.txt`, verifies Node.js/npx, and installs the repository in editable mode (`pip install -e .`).
+2. **Dependency Installation**: Installs all required packages from `dependency/main_requirements.txt` and `dependency/agent_requirements.txt`, verifies Node.js/npx, and installs `maxkernel/adk` in editable mode (`pip install -e .`). Note: the evaluation module lives at `maxkernel/evaluation/` and is not included in this editable install; see [`../evaluation/README.md`](../evaluation/README.md) for running evaluation CLIs.
 3. **Environment Configuration**: Prompts and creates the `.env` configuration file.
 4. **Evaluation Server Config**: Resolves your local IP address across Linux/macOS and generates `eval_config.yaml` for both `auto_agent` and `hitl_agent`.
 

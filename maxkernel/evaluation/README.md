@@ -66,14 +66,16 @@ if result.error_trace:
 ### CLI Usage
 
 > [!NOTE]
-> All CLI commands should be run from the project root directory (`MaxKernel`).
+> All CLI commands should be run from the `maxkernel/` directory, with
+> `maxkernel/adk` on `PYTHONPATH` (the code adapter imports `hitl_agent`
+> from there), e.g. `PYTHONPATH="$(pwd)/adk" python3 -m evaluation.jax_kernel_evaluator ...`.
 
 You can also use `jax_kernel_evaluator.py` directly from the command line to evaluate a single kernel without setting up a dataset.
 
 **Example:**
 
 ```bash
-python3 -m evaluation.jax_kernel_evaluator \
+PYTHONPATH="$(pwd)/adk" python3 -m evaluation.jax_kernel_evaluator \
     --reference_code_path path/to/reference.py \
     --optimized_code_path path/to/optimized.py \
     --task_yaml_path path/to/kernel_task.yaml \
@@ -162,12 +164,14 @@ harness, because inner-jit donation is dropped when traced under another jit.
 ### CLI Usage Examples
 
 > [!NOTE]
-> All CLI commands should be run from the project root directory (`MaxKernel`).
+> All CLI commands should be run from the `maxkernel/` directory, with
+> `maxkernel/adk` on `PYTHONPATH` (the code adapter imports `hitl_agent`
+> from there), e.g. `PYTHONPATH="$(pwd)/adk" python3 -m evaluation.benchmark ...`.
 
 **Run benchmark on a remote TPU:**
 
 ```bash
-python3 -m evaluation.benchmark \
+PYTHONPATH="$(pwd)/adk" python3 -m evaluation.benchmark \
     --tpu_name my-tpu \
     --zone us-central1-a \
     --project my-project \
@@ -178,7 +182,7 @@ python3 -m evaluation.benchmark \
 **Run benchmark locally:**
 
 ```bash
-python3 -m evaluation.benchmark \
+PYTHONPATH="$(pwd)/adk" python3 -m evaluation.benchmark \
     --local \
     --dataset_dir /path/to/dataset \
     --venv_path /path/to/local/venv
@@ -191,7 +195,7 @@ If your dataset is missing `kernel_task.yaml` or requires code adaptation to fit
 ```bash
 export GEMINI_API_KEY="your-api-key"
 
-python3 -m evaluation.benchmark \
+PYTHONPATH="$(pwd)/adk" python3 -m evaluation.benchmark \
     --tpu_name my-tpu \
     ... \
     --adapt reference_code optimized_code kernel_task

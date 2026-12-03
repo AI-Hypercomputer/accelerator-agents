@@ -377,6 +377,8 @@ Besides the plan's existing sections (strategy, tiling, expected performance), e
    (reference file and section, or upstream path and symbol) or a `run_probe.py` output this run
    produced, with its file path under `<run_dir>/probes/` or the probe cache. A fact that is
    neither is listed as `assumed`, and an assumed fact may not decide between two options.
+6. **Strategy rules consulted**: every strategy rule opened (by ID, e.g. `STRAT-MLA-11`), each
+   `applied: <where>` or `NA: <why>`; or `none matched: <the INDEX.md rows considered>`.
 
 A plan missing any of these sections is incomplete; implement-kernel is not dispatched on it. Also
 carry the floors (§2), the API ledger (§3) and the working-set formula (§4); iteration N > 1 opens

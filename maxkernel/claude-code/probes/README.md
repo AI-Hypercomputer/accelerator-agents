@@ -13,7 +13,7 @@ supplies which reference file, and every probe's question, is in
 ```
 harness.py         registry, verdicts, timing, dispatch-floor guard. Every probe goes through it.
 run_probes.py      selection and reporting. The entry point on a TPU host.
-run_probes_test.py registry sanity test (skips without jax).
+run_probes_test.py registry sanity test (needs neither jax nor a TPU).
 checks/            one module per reference area; see probe_catalog.md for the pairing
 ```
 
@@ -22,17 +22,40 @@ question two reference files ask has one home, and the other file cites it by na
 
 ## How agents run probes
 
-Agents never call `run_probes.py` directly. They go through the MaxKernel tool, which submits the
-job through `tools/tpu_client.py` to the TPU server on a GCE TPU VM:
+Agents never call `run_probes.py` directly. They go through the MaxKernel tool, which submits one
+self-contained script through `tools/tpu_client.py` to the TPU server on a GCE TPU VM:
 
 ```bash
 tools/run_probe.py --list
 tools/run_probe.py --pick <name> --run_dir <run_dir>
 ```
 
-Each run is stamped with the live TPU type and toolchain. Results are cached under
-`workspace/_probe_cache/`, keyed by that TPU type and toolchain stamp, so a different chip or
-toolchain is a cache miss and the probe re-runs. The cache is local state: never commit it.
+Each run is stamped with the live TPU type and toolchain (`software_versions` and
+`device_inventory`). Results are cached under `workspace/_probe_cache/`, keyed by that TPU type and
+toolchain stamp, so a different chip or toolchain is a cache miss and the probe re-runs. Even when
+every picked probe hits the cache, `run_probe.py` sends the two stamp probes to confirm the live
+target still matches the cached stamp, and re-measures any `STALE` answers automatically on a
+mismatch. Only `PASS` and `UNSUPPORTED` are cached; a `FAIL` or `INVALID` is filed for the current
+plan and re-measured next time, and `--refresh <name>` forces re-measurement of one cached answer.
+A job whose stamp probes did not pass is not recorded at all. The cache is local state: never commit
+it.
+
+## After a toolchain upgrade
+
+A new jax, jaxlib or libtpu can change which ops lower and what they cost, and the cache keys on the
+toolchain, so nothing measured on the old one is served. Re-run the whole non-destructive suite once
+on each chip you plan for, directly on a TPU host:
+
+```bash
+python -u run_probes.py --traceback > probes.log
+```
+
+Read the closing `SUMMARY`. Every probe should reach a verdict; a probe that crashes the harness is
+a bug in the probe. `UNSUPPORTED` and `FAIL` are findings (an op that does not lower, a claim that
+does not hold) and are expected. An `INVALID` means the probe withheld its number: check whether it
+is sized for another chip (a fixed shape or table size where it should read `get_tpu_info()` or
+`SparseCoreInfo`) before treating it as a result. A verdict that changed since the last run is
+what to read first.
 
 ## Running directly on a TPU host
 
@@ -52,7 +75,7 @@ flushes, so a wedged run leaves an empty log: no banner, no traceback, nothing t
 | `--group NAME` | run one group's probes; repeatable |
 | `--pick NAME` | run the probe named exactly `NAME`; repeatable; also the only way to run a destructive probe |
 | `--include-destructive` | include destructive probes in a group selection |
-| `--list` | print the registry and exit without touching a device (works on a CPU-only machine with jax installed) |
+| `--list` | print the registry and exit without touching a device (needs neither jax nor a TPU) |
 | `--traceback` | print the full traceback under a `FAIL` |
 
 **`--pick` is an exact match, not a substring, and a miss is silent.** A `--pick` that matches

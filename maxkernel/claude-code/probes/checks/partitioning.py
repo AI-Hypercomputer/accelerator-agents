@@ -806,11 +806,11 @@ def _pallas_call_intercept_chained_clock() -> str:
     source = jnp.ones((steps, sublanes, lanes), jnp.float32)
     try:
       chained = build_chained(steps)
-      region = harness.time_call(
+      region = harness.time_above_floor(
         lambda chained=chained, source=source: chained(source),
-        warmups=3,
+        what=f"the chained arm at {steps} steps",
+        batch=32,
         repeats=12,
-        batch=1,
       )
       harness.require_above_dispatch_floor(
         region, what=f"the chained arm at {steps} steps"

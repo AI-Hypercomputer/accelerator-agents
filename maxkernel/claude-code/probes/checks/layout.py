@@ -200,10 +200,13 @@ def _transpose_cost() -> str:
   import jax
   import jax.numpy as jnp
   from jax.experimental import pallas as pl
+  from jax.experimental.pallas import tpu as pltpu
 
   size = 2048
   lhs = jnp.ones((size, size), dtype=jnp.bfloat16)
   rhs = jnp.ones((size, size), dtype=jnp.bfloat16)
+  working_set = 2 * size * size * 2 + size * size * 4
+  vmem_limit = min(pltpu.get_tpu_info().vmem_capacity_bytes, 2 * working_set)
 
   def plain_kernel(lhs_ref, rhs_ref, output_ref) -> None:
     output_ref[...] = jnp.dot(
@@ -232,7 +235,9 @@ def _transpose_cost() -> str:
     try:
       call = jax.jit(
         pl.pallas_call(
-          kernel, out_shape=jax.ShapeDtypeStruct((size, size), jnp.float32)
+          kernel,
+          out_shape=jax.ShapeDtypeStruct((size, size), jnp.float32),
+          compiler_params=pltpu.CompilerParams(vmem_limit_bytes=vmem_limit),
         )
       )
       findings[label] = harness.time_call(

@@ -11,38 +11,47 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Registry sanity checks for the probe suite. Needs jax, not a TPU."""
+"""Registry sanity checks for the probe suite. Needs neither jax nor a TPU."""
+
+from __future__ import annotations
 
 import collections
+import contextlib
+import io
 import os
 import sys
-
-import pytest
-
-pytest.importorskip("jax")
+import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
 import harness  # noqa: E402
 import run_probes  # noqa: E402
 
 
-@pytest.fixture(scope="module")
-def probes():
-  run_probes._import_all_check_modules()
+def _probes():
+  with contextlib.redirect_stdout(io.StringIO()):
+    run_probes._import_all_check_modules()  # pylint: disable=protected-access
   return harness.registered_probes()
 
 
-def test_registry_is_not_empty(probes):
-  assert probes
+class RegistryTest(unittest.TestCase):
+  def test_registry_is_not_empty(self):
+    self.assertTrue(_probes())
+
+  def test_probe_names_are_unique(self):
+    counts = collections.Counter(p.name for p in _probes())
+    duplicates = sorted(name for name, count in counts.items() if count > 1)
+    self.assertFalse(duplicates, f"duplicate probe names: {duplicates}")
+
+  def test_every_probe_has_a_question(self):
+    missing = [p.name for p in _probes() if not p.question.strip()]
+    self.assertFalse(missing, f"probes with an empty question: {missing}")
+
+  def test_list_touches_no_device(self):
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+      self.assertEqual(run_probes.main(["--list"]), 0)
+    self.assertIn("dispatch_floor", out.getvalue())
 
 
-def test_probe_names_are_unique(probes):
-  counts = collections.Counter(p.name for p in probes)
-  duplicates = sorted(name for name, count in counts.items() if count > 1)
-  assert not duplicates, f"duplicate probe names: {duplicates}"
-
-
-def test_every_probe_has_a_question(probes):
-  missing = [p.name for p in probes if not p.question.strip()]
-  assert not missing, f"probes with an empty question: {missing}"
+if __name__ == "__main__":
+  unittest.main()

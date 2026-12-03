@@ -197,11 +197,16 @@ VMEM.** A scratch above the default fails with
 dtype doubled what fits (`vmem_bytes_per_element_by_dtype`). Block shrinkage as operands are added:
 `operand_count_vmem_pressure`, [design/fusion_boundary.md](design/fusion_boundary.md).
 
+Full treatment, with how to deflate a design that does not fit:
+[design/partitioning.md](design/partitioning.md) § What fits.
+
 **A capacity probe must read back at a different offset than it wrote.** If it reads the offset
 it wrote, the buffer is eliminated, the allocator never runs, and the "capacity" can exceed
 physical VMEM. Trust a cross-dtype ratio only if every arm lands below physical capacity.
 
 ## 7. Dispatch and call overheads
+
+Full treatment: [design/partitioning.md](design/partitioning.md) § Fixed costs.
 
 **Two floors sit under every kernel timing**: the host round trip (batching calls in one `jit`
 removes it) and the per-`pallas_call` intercept (on the **device**; batching does not remove it).

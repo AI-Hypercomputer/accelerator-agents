@@ -288,14 +288,10 @@ def _transcendental_relative_cost() -> str:
   iterations = 1000
   batch = 8
 
-  def build(step_expression: str):
+  def build(step_fn):
     def kernel(source_ref, output_ref) -> None:
       def one_step(_, value):
-        return eval(  # noqa: S307 — expressions are literals below.
-          step_expression,
-          {"jnp": jnp, "jax": jax, "lax": jax.lax},
-          {"v": value},
-        )
+        return step_fn(value)
 
       output_ref[...] = jax.lax.fori_loop(
         0, iterations, one_step, source_ref[...]
@@ -309,19 +305,19 @@ def _transcendental_relative_cost() -> str:
 
   source = jnp.full((rows, columns), 0.5, dtype=jnp.float32)
   arms = {
-    "multiply": "v * 1.0000001",
-    "exp": "jnp.exp(v * 0.0001) ",
-    "tanh": "jnp.tanh(v)",
-    "rsqrt": "lax.rsqrt(jnp.abs(v) + 1.0)",
-    "log": "jnp.log(jnp.abs(v) + 1.0)",
-    "divide": "v / 1.0000001",
-    "sigmoid": "jax.nn.sigmoid(v)",
+    "multiply": lambda v: v * 1.0000001,
+    "exp": lambda v: jnp.exp(v * 0.0001),
+    "tanh": lambda v: jnp.tanh(v),
+    "rsqrt": lambda v: jax.lax.rsqrt(jnp.abs(v) + 1.0),
+    "log": lambda v: jnp.log(jnp.abs(v) + 1.0),
+    "divide": lambda v: v / 1.0000001,
+    "sigmoid": lambda v: jax.nn.sigmoid(v),
   }
 
   timings = {}
-  for name, expression in arms.items():
+  for name, step_fn in arms.items():
     try:
-      call = build(expression)
+      call = build(step_fn)
       timings[name] = harness.time_call(
         lambda call=call: call(source), warmups=3, repeats=15, batch=batch
       )

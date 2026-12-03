@@ -401,8 +401,12 @@ VMEM_BUDGET = 16 * 1024 * 1024
 
 # Good
 info = pltpu.get_tpu_info()
-vmem_budget = info.vmem_capacity_bytes
 sublanes = info.get_sublane_tiling(x.dtype)
+# Physical VMEM is the most the scoped limit can be raised to, not the
+# limit a kernel compiles under: raise it explicitly for a working set
+# above the default.
+vmem_limit = min(info.vmem_capacity_bytes, 2 * working_set_bytes)
+compiler_params = pltpu.CompilerParams(vmem_limit_bytes=vmem_limit)
 ```
 
 The three hardware facts behind this rule, each with the probe that checks it on the target:
@@ -413,7 +417,11 @@ The three hardware facts behind this rule, each with the probe that checks it on
   `sublane_tiling_is_a_formula`).
 - **VMEM capacity varies by chip.** A fixed budget under-fills a larger chip or overflows a smaller
   one. Read `vmem_capacity_bytes`; see what the target reports with probe
-  `tpu_info_reported_constants`.
+  `tpu_info_reported_constants`. It is physical VMEM: a kernel compiles under a lower default scoped
+  limit, and a working set above that limit fails with `CompileTimeScopedVmemOom` unless
+  `vmem_limit_bytes` is raised (probes `vmem_scratch_bisect`, `vmem_limit_bytes_raises_ceiling`; the
+  `CompilerParams` spelling is toolchain-dependent, `compiler_params_spelling`; see
+  [`tpu_hardware_facts.md`](tpu_hardware_facts.md) §6).
 - **`get_tpu_info()` may describe one TensorCore, not the whole chip.** Check the scaling
   denominator with probe `tpu_info_scaling_denominator` before using any capacity or rate in
   arithmetic; see [`tpu_hardware_facts.md`](tpu_hardware_facts.md) §1.

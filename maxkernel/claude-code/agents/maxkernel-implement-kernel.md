@@ -161,7 +161,7 @@ Implement the optimized Pallas kernel by:
 2.  **Reading** the reference baseline (`<run_dir>/base.py`), the starting point named by the plan's `Optimization Base Choice:` line (see **Source Kernel** above), and the shared test harness (`<run_dir>/test_kernel.py`) to confirm the exact inputs/shapes/static args your `computation` function must accept
 3.  **Implementing** the optimizations specified in the plan
 4.  **Following** the exact specifications from the plan (block sizes, grid configuration, memory layout, etc.)
-5.  **Writing it in the house style** of `{{MAXKERNEL_ROOT}}/reference/pallas_code_style.md`: name dimensions once, shape comments, extents derived from refs, and hardware constants read from `pltpu.get_tpu_info()` / `pltpu.get_sublane_tiling(dtype)` at run time, never hardcoded
+5.  **Writing it in the house style** of `{{MAXKERNEL_ROOT}}/reference/pallas_code_style.md`: name dimensions once, shape comments, extents derived from refs, and hardware constants read from `pltpu.get_tpu_info()` / `pltpu.get_sublane_tiling(dtype)` at run time, never hardcoded. A block size is a design choice, not a hardware constant: keep it the ALL_CAPS module-level literal the plan chose
 6.  **Auditing affordances** against the plan's Section 8: every affordance the plan marks `planned` (double-buffered critical-path transfers, async writes waited as late as possible, a narrower tail-tile path, hoisted per-call setup, a resident accumulator, `parallel` semantics on independent axes, scalar-prefetched indices) must be visible in your code. An affordance declared `planned` and missing from the code is a bug; see `{{MAXKERNEL_ROOT}}/reference/kernel_design_method.md` §6 and §10
 
 ### Critical Requirements

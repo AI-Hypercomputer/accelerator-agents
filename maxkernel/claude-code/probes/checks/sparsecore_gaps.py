@@ -52,6 +52,23 @@ def _short(error: BaseException, limit: int = 180) -> str:
   return f"{type(error).__name__}: {str(error).strip().replace(chr(10), ' ')[:limit]}"
 
 
+def _staged_table_bytes(info, buffer_bytes: int) -> int:
+  """Bytes of table a vector subcore can stage beside its other buffers.
+
+  The largest power of two that fits in `info.vmem_capacity_bytes` after
+  `buffer_bytes` and a small margin, capped at 256 KiB so a chip with room
+  for more runs the same table as before.
+  """
+  margin = 8 * 1024
+  room = info.vmem_capacity_bytes - buffer_bytes - margin
+  if room <= 0:
+    raise harness.Unsupported(
+      f"no room to stage a table: {info.vmem_capacity_bytes} bytes of subcore "
+      f"VMEM against {buffer_bytes} bytes of buffers"
+    )
+  return min(256 * 1024, 1 << (room.bit_length() - 1))
+
+
 # --------------------------------------------------------------------------
 # Does a wide Get lower with needs_layout_passes=True?
 # --------------------------------------------------------------------------
@@ -245,8 +262,7 @@ def _sc_gather_index_count_scaling() -> str:
   vec = info.num_lanes
   workers = info.num_cores * info.num_subcores
   width, chunk = 1, 1024
-  # 256 KiB of f32; must fit in SparseCoreInfo.vmem_capacity_bytes.
-  table_rows = 1 << 16
+  table_rows = _staged_table_bytes(info, width * chunk * 4 + chunk * 4) // 4
 
   rng = np.random.default_rng(11)
   table = jnp.asarray(rng.standard_normal((table_rows, width)), jnp.float32)
@@ -386,7 +402,9 @@ def _sc_gather_width_curve_fixed_chunk() -> str:
   arms = []
   floor_candidate = None
   for width in (1, 4, 16, 64, 256):
-    table_rows = (1 << 16) // width  # 256 KiB in every arm
+    table_rows = (
+      _staged_table_bytes(info, 256 * chunk * 4 + chunk * 4) // 4 // width
+    )
     table = jnp.asarray(rng.standard_normal((table_rows, width)), jnp.float32)
     flat = jnp.asarray(np.asarray(table).reshape(-1).copy())
     indices = jnp.asarray(
@@ -462,8 +480,9 @@ def _sc_gather_width_curve_fixed_chunk() -> str:
       timing, what=f"the shortest timed region ({label})"
     )
 
+  table_kib = _staged_table_bytes(info, 256 * chunk * 4 + chunk * 4) // 1024
   return (
-    f"{num_indices} gathers from a 256 KiB f32 table, "
+    f"{num_indices} gathers from a {table_kib} KiB f32 table, "
     f"{info.num_cores}c x {info.num_subcores}sc, **chunk={chunk} in every "
     f"arm** (compare sc_gather_row_width_scaling, where chunk falls "
     f"1024/1024/1024/512/128): " + " | ".join(arms)
@@ -1022,6 +1041,12 @@ def _sc_mpmd_vmem_scratch() -> str:
     arms.append(_try(label, scratch_types, sbody, vbody))
 
   if not arms[0].endswith(":ok"):
+    if "Core id must be" in arms[0]:
+      raise harness.Unsupported(
+        "no DMA inside a two-mesh MPMD kernel lowers on this toolchain "
+        "('Core id must be specified'), so no scratch configuration can be "
+        "tested: " + " | ".join(arms)
+      )
     raise harness.Invalid(
       "the core-scoped SMEM control did not run, so nothing here is a "
       "statement about what an MPMD kernel can allocate: " + " | ".join(arms)

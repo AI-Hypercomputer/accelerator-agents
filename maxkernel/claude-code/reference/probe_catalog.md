@@ -63,12 +63,19 @@ tools/run_probe.py \
 ```
 
 - `--pick` is an **exact** name match. Check `--list` first; an unknown name is an error.
-- Every run also includes `software_versions` and `device_inventory`, so each output is stamped
-  with the live TPU type and toolchain.
-- Output is saved to `<run_dir>/probes/<name>.txt` and cached under
-  `workspace/_probe_cache/<tpu_type>/<versions>/<name>.txt`, keyed by the TPU type and toolchain
-  stamp read from that same output. A different chip or toolchain is a cache miss and the probe
-  re-runs. Cached results are returned without touching the TPU.
+- Every run also executes `software_versions` and `device_inventory` on the TPU, so each output is
+  stamped with the live TPU type and toolchain. `run_probe.py` refuses a job whose stamp probes did
+  not pass (the device was busy, wedged or absent): nothing in such an output is a finding.
+- Each answer is saved to `<run_dir>/probes/<name>.txt`, with the stamp on its first line, and
+  cached under `workspace/_probe_cache/<tpu_type>/<versions>/<name>.txt`, keyed by the live stamp
+  read from that same output. Even when every picked probe is already cached, `run_probe.py` runs
+  the two stamp probes on the target to confirm the TPU and toolchain have not changed. If a cached
+  answer came from another chip or toolchain, `run_probe.py` removes the stale entry, prints
+  `STALE: <name>`, and re-measures it automatically.
+- Only `PASS` and `UNSUPPORTED` are cached; they are a property of the chip and toolchain. A `FAIL`
+  can be an error from a busy or wedged TPU and an `INVALID` a noisy run, so each is saved for the
+  plan in hand and re-measured the next time it is picked. Pass `--refresh <name>` to re-measure a
+  cached answer and replace it.
 - **Destructive probes** (marked below) can halt the Mosaic core and break later jobs on the same TPU
   VM. `run_probe.py` refuses them unless `--allow-destructive` is passed. **Agents never pass
   `--allow-destructive`.** Take those answers from the design files, or design around them.
@@ -148,6 +155,58 @@ Rows: probe name | question | design file it informs. Paths are relative to `ref
 | --- | --- | --- |
 | `integer_ops_int32` | Which integer operations lower on an int32 block? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
 | `dot_dtype_matrix` | Which operand dtype combinations does an in-kernel `jnp.dot` accept? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+
+The single-operation lowering survey: each probe below compiles and runs one operation inside a
+one-tile kernel. Pick only the operations the design uses.
+
+| probe | question | informs |
+| --- | --- | --- |
+| `exp` | Does `jnp.exp(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `exp2` | Does `jnp.exp2(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `log` | Does `jnp.log(jnp.abs(x) + 1.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `tanh` | Does `jnp.tanh(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `erf` | Does `jax.scipy.special.erf(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `rsqrt` | Does `lax.rsqrt(jnp.abs(x) + 1.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `reciprocal` | Does `pl.reciprocal(x + 1.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `pow` | Does `jnp.power(jnp.abs(x) + 1.0, 2.5)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `sin` | Does `jnp.sin(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `floor_divide` | Does `x // 3.0` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `remainder` | Does `jnp.remainder(x, 3.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `sign` | Does `jnp.sign(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `clip` | Does `jnp.clip(x, 1.0, 5.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `where` | Does `jnp.where(x > 3.0, x, 0.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `logistic` | Does `jax.nn.sigmoid(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `silu` | Does `jax.nn.silu(x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `gelu_tanh` | Does `jax.nn.gelu(x, approximate=True)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `gelu_exact` | Does `jax.nn.gelu(x, approximate=False)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `softmax_last_axis` | Does `jax.nn.softmax(x, axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `sum_lane_axis` | Does `jnp.broadcast_to(jnp.sum(x, axis=-1, keepdims=True), x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `sum_sublane_axis` | Does `jnp.broadcast_to(jnp.sum(x, axis=-2, keepdims=True), x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `max_lane_axis` | Does `jnp.broadcast_to(jnp.max(x, axis=-1, keepdims=True), x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `argmax_lane_axis` | Does `jnp.broadcast_to(jnp.argmax(x, axis=-1, keepdims=True), x.shape).astype(x.dtype)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `cumsum_lane_axis` | Does `jnp.cumsum(x, axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `cumsum_sublane_axis` | Does `jnp.cumsum(x, axis=-2)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `cummax_lane_axis` | Does `jax.lax.cummax(x, axis=x.ndim - 1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `sort_lane_axis` | Does `jnp.sort(x, axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `top_k_lane_axis` | Does `jnp.broadcast_to(jax.lax.top_k(x, 1)[0], x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `searchsorted` | Does `jnp.searchsorted(x[0], x).astype(x.dtype)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `reshape_flatten_roundtrip` | Does `x.reshape(-1).reshape(x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `transpose_2d` | Does `x.reshape(8, 128).T.reshape(8, 128) * 1.0` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `flip_lane_axis` | Does `jnp.flip(x, axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `roll_jnp` | Does `jnp.roll(x, 3, axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `roll_pltpu` | Does `pltpu.roll(x, 3, 1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `repeat_pltpu` | Does `pltpu.repeat(x[:, :64], 2, 1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `concatenate_lane` | Does `jnp.concatenate([x[:, :64], x[:, :64]], axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `pad_then_slice` | Does `jnp.pad(x, ((0, 0), (0, 8)))[:, :128]` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `iota_like` | Does `jnp.broadcast_to(jax.lax.broadcasted_iota(x.dtype, x.shape, 1), x.shape)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `take_along_axis` | Does `jnp.take_along_axis(x, jnp.zeros(x.shape, jnp.int32), axis=-1)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `one_hot_via_compare` | Does `(jax.lax.broadcasted_iota(jnp.int32, x.shape, 1) == 3).astype(x.dtype)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `dynamic_slice_static_size` | Does `jax.lax.dynamic_slice(x, (0, 0), (8, 128))` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `fori_loop` | Does `jax.lax.fori_loop(0, 4, lambda i, acc: acc + 1.0, x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `scan` | Does `jax.lax.scan(lambda c, _: (c + 1.0, None), x, None, length=4)[0]` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `cond` | Does `jax.lax.cond(x[0, 0] > 0, lambda v: v + 1.0, lambda v: v - 1.0, x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `while_loop` | Does `jax.lax.while_loop(lambda s: s[0, 0] < 3.0, lambda s: s + 1.0, x)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
+| `select_n` | Does `jax.lax.select_n((x > 3.0).astype(jnp.int32), x, x * 2.0)` lower inside a Mosaic TPU kernel? | [`tpu_hardware_facts.md`](tpu_hardware_facts.md) |
 
 ### `fusion` → [`design/fusion_boundary.md`](design/fusion_boundary.md)
 
@@ -286,7 +345,7 @@ Rows: probe name | question | design file it informs. Paths are relative to `ref
 | `sc_addupdate_variants` | Do `plsc.addupdate` and `plsc.addupdate_compressed` lower, and do they share any masking restriction with `store_compressed`? | [`design/sparsecore.md`](design/sparsecore.md) |
 | `sc_mpmd_vmem_scratch` | Can a scalar+vector MPMD SparseCore kernel allocate VMEM scratch, or is it limited to the SMEM the scalar subcore can also reach? | [`design/sparsecore.md`](design/sparsecore.md) |
 | `sc_subcore_barrier_minimal` **(destructive)** | Does a bare `subcore_barrier()` complete, and does that depend on the subcore count? | [`design/sparsecore.md`](design/sparsecore.md) |
-| `sc_wide_get_vs_lane_loop` | Where a wide Get lowers, is it faster than the lane-group loop, or only shorter? | [`design/sparsecore.md`](design/sparsecore.md) |
+| `sc_wide_get_vs_lane_loop` **(destructive)** | Where a wide Get lowers, is it faster than the lane-group loop, or only shorter? | [`design/sparsecore.md`](design/sparsecore.md) |
 | `sc_xla_gather_cliff_bracket` | At what index count does the XLA gather's cost step sharply, and does that threshold move when the table size changes? | [`design/sparsecore.md`](design/sparsecore.md) |
 | `sc_mpmd_dma_core_id` | How does a DMA inside a two-mesh MPMD SparseCore kernel name its core? | [`design/sparsecore.md`](design/sparsecore.md) |
 
@@ -306,10 +365,11 @@ Rows: probe name | question | design file it informs. Paths are relative to `ref
 
 ## Destructive probes
 
-`zero_size_dma_needs_no_wait`, `undrained_semaphore_halts_core`, `sc_multi_subcore_reduction` and
-`sc_subcore_barrier_minimal` are registered with `destructive=True`: they can halt or deadlock the
-core, and a halted core poisons every later job on the same TPU VM. `run_probe.py` refuses them
-without `--allow-destructive`, and agents never pass it. When a design question depends on one
+`zero_size_dma_needs_no_wait`, `undrained_semaphore_halts_core`, `sc_multi_subcore_reduction`,
+`sc_subcore_barrier_minimal` and `sc_wide_get_vs_lane_loop` are registered with `destructive=True`:
+they can halt, deadlock or abort the core, and a halted core poisons every later job on the same
+TPU VM. `run_probe.py` refuses them without `--allow-destructive`, and agents never pass it. When a
+design question depends on one
 (for example, contract row T3 on zero-length transfers), take the answer from the design file, or
 choose the design that does not depend on it (predicate by branch rather than by size; keep
 cross-subcore coordination out of the kernel).

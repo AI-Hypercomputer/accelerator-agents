@@ -43,14 +43,24 @@ from collections.abc import Callable, Iterable, Sequence
 from typing import Any
 
 
-class Verdict(enum.StrEnum):
-  """How a probe turned out."""
+class Verdict(str, enum.Enum):
+  """How a probe turned out.
+
+  A `str` mix-in rather than `enum.StrEnum`, so the registry also imports
+  on Python 3.10, where the host may run it to list probes.
+  """
 
   PASS = "PASS"
   FAIL = "FAIL"
   UNSUPPORTED = "UNSUPPORTED"
   INVALID = "INVALID"
   SKIPPED = "SKIPPED"
+
+  def __str__(self) -> str:
+    return self.value
+
+  def __format__(self, spec: str) -> str:
+    return format(self.value, spec)
 
 
 @dataclasses.dataclass(frozen=True)

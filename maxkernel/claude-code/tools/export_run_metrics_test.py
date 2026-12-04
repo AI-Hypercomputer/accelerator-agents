@@ -172,6 +172,34 @@ class TestExportRunMetrics(unittest.TestCase):
     self.assertEqual(tokens["cache_read_tokens"], 800)
     self.assertEqual(tokens["total_tokens"], 6500)
 
+  def test_stream_tokens_skips_malformed_lines(self):
+    stream_file = os.path.join(self.test_dir, "claude_stream.json")
+    lines = [
+      "{not valid json",
+      "[1, 2, 3]",
+      json.dumps(
+        {
+          "type": "message_start",
+          "message": {"usage": {"input_tokens": 100, "output_tokens": 20}},
+        }
+      ),
+      json.dumps(
+        {
+          "type": "message_delta",
+          "usage": {"input_tokens": 999, "output_tokens": "bad_int"},
+        }
+      ),
+      json.dumps({"type": "message_delta", "usage": {"output_tokens": 30}}),
+    ]
+    with open(stream_file, "w", encoding="utf-8") as f:
+      f.write("\n".join(lines) + "\n")
+
+    tokens = parse_stream_tokens(stream_file)
+    self.assertEqual(tokens["input_tokens"], 100)
+    self.assertEqual(tokens["output_tokens"], 50)
+    self.assertEqual(tokens["cache_read_tokens"], 0)
+    self.assertEqual(tokens["total_tokens"], 150)
+
   def test_missing_state_file_fail_closed(self):
     nonexistent_dir = os.path.join(self.test_dir, "nonexistent")
     with self.assertRaises(FileNotFoundError):

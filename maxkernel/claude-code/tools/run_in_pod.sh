@@ -173,6 +173,7 @@ TPU_SERVER_PID=""
 
 cleanup() {
   local exit_code=$?
+  trap - EXIT INT TERM
   if [ -n "$TPU_SERVER_PID" ] && kill -0 "$TPU_SERVER_PID" 2>/dev/null; then
     echo "Stopping background TPU server (PID: $TPU_SERVER_PID)..."
     kill "$TPU_SERVER_PID" 2>/dev/null || true
@@ -217,7 +218,7 @@ else
     TPU_SERVER_PID=$!
 
     healthy=0
-    for _ in $(seq 1 30); do
+    for _ in {1..30}; do
       if check_tpu_health; then
         healthy=1
         echo "TPU server is healthy on port ${TPU_PORT}"
@@ -237,14 +238,17 @@ fi
 
 # 4. Run installer
 VENV_DIR="${HOME}/maxkernel_venv"
-if [ ! -f "${VENV_DIR}/bin/python" ]; then
-  mkdir -p "${VENV_DIR}/bin" 2>/dev/null || true
-  ln -sf "$(command -v python3)" "${VENV_DIR}/bin/python" 2>/dev/null || true
-  ln -sf "$(command -v python3)" "${VENV_DIR}/bin/python3" 2>/dev/null || true
-fi
 if [ "$DRY_RUN" = "true" ]; then
+  if [ ! -f "${VENV_DIR}/bin/python" ]; then
+    echo "[dry-run] Creating python symlinks in ${VENV_DIR}/bin"
+  fi
   echo "[dry-run] Running installer: python3 ${MK_ROOT}/install.py"
 else
+  if [ ! -f "${VENV_DIR}/bin/python" ]; then
+    mkdir -p "${VENV_DIR}/bin"
+    ln -sf "$(command -v python3)" "${VENV_DIR}/bin/python"
+    ln -sf "$(command -v python3)" "${VENV_DIR}/bin/python3"
+  fi
   python3 "${MK_ROOT}/install.py"
 fi
 
@@ -269,7 +273,9 @@ else
   ]
 }
 EOF
-  cp "${OUTPUT_DIR}/tpu_config.json" "${MK_ROOT}/tpu_config.json" 2>/dev/null || true
+  if [ ! "${OUTPUT_DIR}/tpu_config.json" -ef "${MK_ROOT}/tpu_config.json" ]; then
+    cp "${OUTPUT_DIR}/tpu_config.json" "${MK_ROOT}/tpu_config.json"
+  fi
 fi
 
 # 6. Execute claude or print dry-run command sequence

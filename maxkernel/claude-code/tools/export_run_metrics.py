@@ -59,6 +59,32 @@ def parse_state_file(state_path: str) -> dict[str, Any]:
   return data
 
 
+def _extract_cache_read_tokens(usage: dict[str, Any]) -> Any:
+  """Returns raw cache_read_input_tokens or cache_read_tokens if present."""
+  if usage.get("cache_read_input_tokens") is not None:
+    return usage.get("cache_read_input_tokens")
+  return usage.get("cache_read_tokens")
+
+
+def _parse_usage_counts(usage: dict[str, Any]) -> tuple[int, int, int, bool]:
+  """Extracts (input, output, cache_read, found) counts from a usage dict."""
+  in_tok = 0
+  out_tok = 0
+  cache_tok = 0
+  found = False
+  if usage.get("input_tokens") is not None:
+    in_tok = int(usage["input_tokens"])
+    found = True
+  cache_val = _extract_cache_read_tokens(usage)
+  if cache_val is not None:
+    cache_tok = int(cache_val)
+    found = True
+  if usage.get("output_tokens") is not None:
+    out_tok = int(usage["output_tokens"])
+    found = True
+  return in_tok, out_tok, cache_tok, found
+
+
 def parse_stream_tokens(stream_path: str) -> dict[str, Optional[int]]:
   """Parses claude_stream.json (JSONL or JSON) for token usage."""
   if not os.path.exists(stream_path):
@@ -83,56 +109,33 @@ def parse_stream_tokens(stream_path: str) -> dict[str, Optional[int]]:
           continue
         try:
           event = json.loads(line)
-        except json.JSONDecodeError:
-          continue
+          if not isinstance(event, dict):
+            continue
 
-        if not isinstance(event, dict):
-          continue
+          # Check for final result event with total usage
+          if event.get("type") == "result" and isinstance(
+            event.get("usage"), dict
+          ):
+            result_usage = event["usage"]
+            continue
 
-        # Check for final result event with total usage
-        if event.get("type") == "result" and isinstance(
-          event.get("usage"), dict
-        ):
-          result_usage = event["usage"]
-          continue
+          # Parse message_start usage or message_delta / direct usage
+          msg = event.get("message")
+          usage = None
+          if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
+            usage = msg["usage"]
+          elif isinstance(event.get("usage"), dict):
+            usage = event["usage"]
 
-        # Parse message_start usage
-        msg = event.get("message")
-        if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
-          u = msg["usage"]
-          if "input_tokens" in u and u.get("input_tokens") is not None:
-            input_tokens += int(u["input_tokens"])
-            found_tokens = True
-          if "cache_read_input_tokens" in u or "cache_read_tokens" in u:
-            val = (
-              u.get("cache_read_input_tokens")
-              if u.get("cache_read_input_tokens") is not None
-              else u.get("cache_read_tokens")
-            )
-            if val is not None:
-              cache_read_tokens += int(val)
+          if usage is not None:
+            in_tok, out_tok, cache_tok, found = _parse_usage_counts(usage)
+            input_tokens += in_tok
+            output_tokens += out_tok
+            cache_read_tokens += cache_tok
+            if found:
               found_tokens = True
-          if "output_tokens" in u and u.get("output_tokens") is not None:
-            output_tokens += int(u["output_tokens"])
-            found_tokens = True
-        # Parse message_delta usage or direct usage
-        elif isinstance(event.get("usage"), dict):
-          u = event["usage"]
-          if "input_tokens" in u and u.get("input_tokens") is not None:
-            input_tokens += int(u["input_tokens"])
-            found_tokens = True
-          if "cache_read_input_tokens" in u or "cache_read_tokens" in u:
-            val = (
-              u.get("cache_read_input_tokens")
-              if u.get("cache_read_input_tokens") is not None
-              else u.get("cache_read_tokens")
-            )
-            if val is not None:
-              cache_read_tokens += int(val)
-              found_tokens = True
-          if "output_tokens" in u and u.get("output_tokens") is not None:
-            output_tokens += int(u["output_tokens"])
-            found_tokens = True
+        except (json.JSONDecodeError, ValueError, TypeError):
+          continue
 
   except Exception:  # pylint: disable=broad-exception-caught
     return {
@@ -144,22 +147,25 @@ def parse_stream_tokens(stream_path: str) -> dict[str, Optional[int]]:
 
   # If a final result event with total usage was observed, it takes precedence
   if result_usage is not None:
-    in_tok = result_usage.get("input_tokens")
-    out_tok = result_usage.get("output_tokens")
-    cache_tok = (
-      result_usage.get("cache_read_input_tokens")
-      if result_usage.get("cache_read_input_tokens") is not None
-      else result_usage.get("cache_read_tokens")
-    )
-    tot_tok = result_usage.get("total_tokens")
-    if tot_tok is None and (in_tok is not None or out_tok is not None):
-      tot_tok = (in_tok or 0) + (out_tok or 0) + (cache_tok or 0)
-    return {
-      "input_tokens": int(in_tok) if in_tok is not None else None,
-      "output_tokens": int(out_tok) if out_tok is not None else None,
-      "cache_read_tokens": int(cache_tok) if cache_tok is not None else None,
-      "total_tokens": int(tot_tok) if tot_tok is not None else None,
-    }
+    try:
+      raw_in = result_usage.get("input_tokens")
+      raw_out = result_usage.get("output_tokens")
+      raw_cache = _extract_cache_read_tokens(result_usage)
+      raw_tot = result_usage.get("total_tokens")
+      in_tok = int(raw_in) if raw_in is not None else None
+      out_tok = int(raw_out) if raw_out is not None else None
+      cache_tok = int(raw_cache) if raw_cache is not None else None
+      tot_tok = int(raw_tot) if raw_tot is not None else None
+      if tot_tok is None and (in_tok is not None or out_tok is not None):
+        tot_tok = (in_tok or 0) + (out_tok or 0) + (cache_tok or 0)
+      return {
+        "input_tokens": in_tok,
+        "output_tokens": out_tok,
+        "cache_read_tokens": cache_tok,
+        "total_tokens": tot_tok,
+      }
+    except (ValueError, TypeError):
+      pass
 
   if not found_tokens:
     return {

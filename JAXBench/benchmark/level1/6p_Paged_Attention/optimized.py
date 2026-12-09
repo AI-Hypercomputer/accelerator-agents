@@ -230,6 +230,13 @@ def paged_flash_attention_kernel(
     )
     return async_copy_k, async_copy_v
 
+  if not program_ids:
+    @pl.when(i == 0)
+    def init():  # pylint: disable=unused-variable
+      m_ref[...] = jnp.full_like(m_ref, -jnp.inf)
+      l_ref[...] = jnp.zeros_like(l_ref)
+      o_ref[...] = jnp.zeros_like(o_ref)
+
   @pl.when(i * bk < length)
   def flash_attention():  # pylint: disable=unused-variable
     init_flag = init_flag_ref[0]
@@ -244,12 +251,6 @@ def paged_flash_attention_kernel(
       )
       async_copy_k.start()
       async_copy_v.start()
-
-    @pl.when(i == 0)
-    def init():  # pylint: disable=unused-variable
-      m_ref[...] = jnp.full_like(m_ref, -jnp.inf)
-      l_ref[...] = jnp.zeros_like(l_ref)
-      o_ref[...] = jnp.zeros_like(o_ref)
 
     @pl.when(next_b < batch_size)
     def prefetch_next_block():  # pylint: disable=unused-variable
@@ -272,7 +273,7 @@ def paged_flash_attention_kernel(
       qk = capped_qk * attn_logits_soft_cap
 
     mask = i * bk + jax.lax.broadcasted_iota(jnp.int32, qk.shape, 1) < length
-    qk = qk + jnp.where(mask, 0.0, mask_value)
+    qk = jnp.where(mask, qk, mask_value)
     m_curr = qk.max(axis=-1)
 
     s_curr = jnp.exp(qk - m_curr[..., None])

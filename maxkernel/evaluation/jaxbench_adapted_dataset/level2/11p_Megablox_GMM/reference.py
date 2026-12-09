@@ -413,7 +413,7 @@ def gmm(
         rhs,
         existing_out,
     )
-    if existing_out is None and num_current_groups < num_total_groups:
+    if existing_out is None:
         out = _zero_uninitialized_memory(
             out,
             start_group=group_offset[0],

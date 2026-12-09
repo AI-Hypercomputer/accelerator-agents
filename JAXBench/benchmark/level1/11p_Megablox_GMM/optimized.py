@@ -415,17 +415,19 @@ def gmm(
     def _zero_acc():
       acc_scratch[...] = jnp.zeros_like(acc_scratch)
 
-      if existing_out is not None:
-        prev_grid_id = jnp.where(grid_id > 0, grid_id - 1, 0)
-        is_first_processed_group = grid_id == 0
-        m_tile_changed = m_tile_ids[grid_id] != m_tile_ids[prev_grid_id]
-        first_time_seeing_out = jnp.logical_or(
-            is_first_processed_group, m_tile_changed
-        )
+      prev_grid_id = jnp.where(grid_id > 0, grid_id - 1, 0)
+      is_first_processed_group = grid_id == 0
+      m_tile_changed = m_tile_ids[grid_id] != m_tile_ids[prev_grid_id]
+      first_time_seeing_out = jnp.logical_or(
+          is_first_processed_group, m_tile_changed
+      )
 
-        @pl.when(first_time_seeing_out)
-        def _init_out():
+      @pl.when(first_time_seeing_out)
+      def _init_out():
+        if existing_out is not None:
           out[...] = existing_out[...]
+        else:
+          out[...] = jnp.zeros_like(out)
 
     def mask_k_rem(x, *, dim):
       if k_rem == 0:
@@ -557,7 +559,7 @@ def gmm(
       rhs,
       existing_out,
   )
-  if existing_out is None and num_current_groups < num_total_groups:
+  if existing_out is None:
     out = _zero_uninitialized_memory(
         out,
         start_group=group_offset[0],

@@ -688,8 +688,13 @@ def ragged_paged_attention_kernel(
       compute_with_cur_q_blk,
       (0, init_seq_idx, init_buf_idx),  # (done, seq_idx, buf_idx)
   )
-  # Reset seq_idx for next kv_heads_blk if run out of seqs!
-  seq_buf_idx_ref[0] = lax.select(seq_idx < num_seqs, seq_idx, 0)
+  # Reset seq_idx for next kv_heads_blk if run out of seqs! Also reset once the
+  # last active q block is done: no later q block runs for this kv_heads_blk, so
+  # a trailing empty seq must not leave seq_idx pointing past the first seq.
+  is_last_active_q_blk = q_len_end >= cu_q_lens_ref[num_seqs]
+  seq_buf_idx_ref[0] = lax.select(
+      jnp.logical_or(seq_idx >= num_seqs, is_last_active_q_blk), 0, seq_idx
+  )
   seq_buf_idx_ref[1] = buf_idx
   # acc_ref rows outside the packed query prefix are never written. Mask them
   # explicitly so inactive capacity has deterministic zeros rather than

@@ -423,16 +423,18 @@ def ragged_paged_attention_kernel(
 
   max_num_seqs = kv_lens_ref.shape[0]
 
+  def is_seq_empty(seq_idx):
+    q_len = cu_q_lens_ref[seq_idx + 1] - cu_q_lens_ref[seq_idx]
+    return jnp.logical_or(kv_lens_ref[seq_idx] <= 0, q_len <= 0)
+
   def find_next_nonempty_seq(start_seq_idx):
     def cond(seq_idx):
       safe_idx = jnp.minimum(seq_idx, max_num_seqs - 1)
-      return jnp.logical_and(seq_idx < num_seqs, kv_lens_ref[safe_idx] <= 0)
+      return jnp.logical_and(seq_idx < num_seqs, is_seq_empty(safe_idx))
     return lax.while_loop(cond, lambda seq_idx: seq_idx + 1, start_seq_idx)
 
   first_nonempty_seq = find_next_nonempty_seq(jnp.int32(0))
-  has_work = jnp.logical_and(
-      first_nonempty_seq < num_seqs, cu_q_lens_ref[num_seqs] > 0
-  )
+  has_work = first_nonempty_seq < num_seqs
 
   @pl.when(jnp.logical_and(heads_blk_idx + q_blk_idx == 0, has_work))
   def prefetch_first_kv_blk():
@@ -465,15 +467,10 @@ def ragged_paged_attention_kernel(
           next_kv_blk_idx,
       )
       is_cur_seq_end_in_cur_q_blk = q_end <= q_len_end
-      candidate_next_seq_idx = lax.select(
-          is_cur_seq_end_in_cur_q_blk,
-          find_next_nonempty_seq(cur_seq_idx + 1),
-          cur_seq_idx,
-      )
-      next_seq_idx = lax.select(
-          is_last_kv_blk,
-          candidate_next_seq_idx,
-          cur_seq_idx,
+      next_seq_idx = lax.cond(
+          jnp.logical_and(is_last_kv_blk, is_cur_seq_end_in_cur_q_blk),
+          lambda: find_next_nonempty_seq(cur_seq_idx + 1),
+          lambda: cur_seq_idx,
       )
       is_last_seq = next_seq_idx >= num_seqs
       next_seq_idx = lax.select(
@@ -626,7 +623,7 @@ def ragged_paged_attention_kernel(
 
     def is_valid_kv_blk_in_cur_seq(kv_states):
       kv_blk_idx, _ = kv_states
-      return kv_blk_idx * num_kv_per_blk < kv_len
+      return jnp.logical_and(kv_blk_idx * num_kv_per_blk < kv_len, q_len > 0)
 
     def compute_with_kv_blk_in_cur_seq(kv_states):
       kv_blk_idx, cur_buf_idx = kv_states

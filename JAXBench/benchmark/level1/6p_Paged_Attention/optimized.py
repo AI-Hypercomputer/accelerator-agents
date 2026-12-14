@@ -287,6 +287,10 @@ def paged_flash_attention_kernel(
     m_ref[...], l_ref[...] = m_next, l_next
 
     v = async_copy_v.wait_and_get_loaded()
+    # Padding rows get zero weight in s_curr, but 0 * NaN/Inf is still NaN, so
+    # zero them explicitly before the matmul.
+    v_mask = i * bk + jax.lax.broadcasted_iota(jnp.int32, v.shape, 0) < length
+    v = jnp.where(v_mask, v, 0.0)
     o_curr = jnp.einsum("gt,td->gd", s_curr, v)
 
     o_ref[...] = (

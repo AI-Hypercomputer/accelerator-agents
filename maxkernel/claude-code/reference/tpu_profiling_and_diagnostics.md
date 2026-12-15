@@ -29,7 +29,7 @@ https://github.com/openxla/xprof/tree/master/plugin/xprof/cli
 
 ## 2. Reading and Interpreting Profile Traces
 
-Use this guide to diagnose problems from traces.
+Use this guide to diagnose problems from traces. Before putting any XProf/LLO hardware counter (`COUNT_CYCLES`, `COUNT_MXU_BUSY_*`, etc.) in a denominator, check which counters misreport and run the determinism control in [`tpu_hardware_facts.md`](tpu_hardware_facts.md) §9 (*Instruments that lie*).
 
 ### A. Diagnosing Memory Bottlenecks (SyncWait)
 *   **Where to look**: In the **Xprof/Perfetto** timeline, locate the **`Tensor Core Sync Flag`** track.

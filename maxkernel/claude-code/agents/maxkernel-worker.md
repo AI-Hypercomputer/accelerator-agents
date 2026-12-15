@@ -39,6 +39,7 @@ Semantics spine — load-bearing. A defect here invalidates every number:
 *   `<run_dir>/base_fwd.py`: a copy of the forward port, made by Phase 0.85 before it turns `base.py` into a training step — `backward.from: "autodiff"` only. `make_vjp_base.py` builds `base.py` from this file. To fix the forward, edit this file and rebuild `base.py` (Phase 0.9, step 5); do not edit `base.py` directly
 *   `<run_dir>/get_inputs.py`: Harness input generator (LLM-authored)
 *   `<run_dir>/test_kernel.py`: Assembled test harness (assembled deterministically by `{{MAXKERNEL_ROOT}}/tools/assemble_test_harness.py`)
+*   `<run_dir>/probes/`: Hardware probe answers (`<name>.txt`), written by `{{MAXKERNEL_ROOT}}/tools/run_probe.py` and shared across iterations
 
 Advisory spine — non-load-bearing. A defect here costs only the benefit of the
 reference:
@@ -905,6 +906,15 @@ the backward alone when the forward stays fixed, with the gradients derived by
 1.  **Plan Optimization**:
     -   Invoke `maxkernel-plan-kernel` subagent.
     -   Prompt: `"Create optimization plan for run_dir = <run_dir>, iteration = <n>."`
+    -   **Check the plan is complete.** `Read` `<run_dir>/iter<n>/kernel_plan.md`
+        and confirm its "Design Method Sections" part has all six required
+        parts: cost classes, implementation affordances, unit trading,
+        contract questions, facts needed, and strategy rules consulted. If any
+        is missing, invoke
+        `maxkernel-plan-kernel` once more with the prompt
+        `"Revise the optimization plan for run_dir = <run_dir>, iteration = <n>: Section 8 (Design Method Sections) is missing <parts>."`
+        Proceed after one revision either way, and note any part still
+        missing in `<run_dir>/maxkernel_debug_history.md`.
 2.  **Implement Kernel**:
     -   Invoke `maxkernel-implement-kernel` subagent.
     -   Prompt: `"Implement optimized kernel for run_dir = <run_dir>, iteration = <n>."`

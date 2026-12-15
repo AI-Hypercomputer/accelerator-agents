@@ -229,8 +229,6 @@ def gmm(
                 f"group_offset must be a ()-shaped array. Got: {group_offset.shape}."
             )
         group_offset = group_offset[None]
-    num_current_groups = rhs.shape[0]
-    num_total_groups = group_sizes.shape[0]
     lhs, group_sizes, input_dtype = _validate_args(
         lhs=lhs, rhs=rhs, group_sizes=group_sizes
     )
@@ -413,12 +411,23 @@ def gmm(
         rhs,
         existing_out,
     )
-    if existing_out is None and num_current_groups < num_total_groups:
-        out = _zero_uninitialized_memory(
+    if existing_out is None:
+        group_offsets = group_metadata[0]
+        first_group = group_offset[0]
+        has_unwritten_rows = jnp.logical_or(
+            group_offsets[first_group] > 0,
+            group_offsets[first_group + rhs.shape[0]] < m,
+        )
+        out = lax.cond(
+            has_unwritten_rows,
+            lambda o: _zero_uninitialized_memory(
+                o,
+                start_group=first_group,
+                num_nonzero_groups=rhs.shape[0],
+                group_metadata=group_metadata,
+            ),
+            lambda o: o,
             out,
-            start_group=group_offset[0],
-            num_nonzero_groups=rhs.shape[0],
-            group_metadata=group_metadata,
         )
     return out
 

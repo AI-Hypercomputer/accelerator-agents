@@ -402,10 +402,27 @@ def ragged_paged_attention_kernel(
       vec = vec.astype(jnp.float32)
     return vec.reshape(-1, last_dim)
 
-  @pl.when(heads_blk_idx + q_blk_idx == 0)
+  max_num_seqs = kv_lens_ref.shape[0]
+
+  def is_seq_empty(seq_idx):
+    # The compute loop does no kv work for a seq with no kv tokens or no q
+    # tokens, so the prefetch chain must skip exactly the same seqs.
+    q_len = cu_q_lens_ref[seq_idx + 1] - cu_q_lens_ref[seq_idx]
+    return jnp.logical_or(kv_lens_ref[seq_idx] <= 0, q_len <= 0)
+
+  def find_next_nonempty_seq(start_seq_idx):
+    def cond(seq_idx):
+      safe_idx = jnp.minimum(seq_idx, max_num_seqs - 1)
+      return jnp.logical_and(seq_idx < num_seqs, is_seq_empty(safe_idx))
+    return lax.while_loop(cond, lambda seq_idx: seq_idx + 1, start_seq_idx)
+
+  first_nonempty_seq = find_next_nonempty_seq(jnp.int32(0))
+  has_work = first_nonempty_seq < num_seqs
+
+  @pl.when(jnp.logical_and(heads_blk_idx + q_blk_idx == 0, has_work))
   def prefetch_first_kv_blk():
     async_copy_kv = create_kv_async_copy_descriptors(
-        heads_blk_idx, init_seq_idx, 0, init_buf_idx
+        heads_blk_idx, first_nonempty_seq, 0, init_buf_idx
     )
     async_copy_kv.start()
 
@@ -433,15 +450,16 @@ def ragged_paged_attention_kernel(
           next_kv_blk_idx,
       )
       is_cur_seq_end_in_cur_q_blk = q_end <= q_len_end
-      next_seq_idx = lax.select(
-          is_last_kv_blk,
-          lax.select(is_cur_seq_end_in_cur_q_blk, cur_seq_idx + 1, cur_seq_idx),
-          cur_seq_idx,
+      # Only scan for the next non-empty seq when this seq is actually done.
+      next_seq_idx = lax.cond(
+          jnp.logical_and(is_last_kv_blk, is_cur_seq_end_in_cur_q_blk),
+          lambda: find_next_nonempty_seq(cur_seq_idx + 1),
+          lambda: cur_seq_idx,
       )
-      is_last_seq = next_seq_idx == num_seqs
+      is_last_seq = next_seq_idx >= num_seqs
       next_seq_idx = lax.select(
           is_last_seq,
-          0,
+          first_nonempty_seq,
           next_seq_idx,
       )
       next_heads_blk_idx = lax.select(
@@ -591,7 +609,7 @@ def ragged_paged_attention_kernel(
 
     def is_valid_kv_blk_in_cur_seq(kv_states):
       kv_blk_idx, _ = kv_states
-      return kv_blk_idx * num_kv_per_blk < kv_len
+      return jnp.logical_and(kv_blk_idx * num_kv_per_blk < kv_len, q_len > 0)
 
     def compute_with_kv_blk_in_cur_seq(kv_states):
       kv_blk_idx, cur_buf_idx = kv_states
@@ -670,8 +688,13 @@ def ragged_paged_attention_kernel(
       compute_with_cur_q_blk,
       (0, init_seq_idx, init_buf_idx),  # (done, seq_idx, buf_idx)
   )
-  # Reset seq_idx for next kv_heads_blk if run out of seqs!
-  seq_buf_idx_ref[0] = lax.select(seq_idx < num_seqs, seq_idx, 0)
+  # Reset seq_idx for next kv_heads_blk if run out of seqs! Also reset once the
+  # last active q block is done: no later q block runs for this kv_heads_blk, so
+  # a trailing empty seq must not leave seq_idx pointing past the first seq.
+  is_last_active_q_blk = q_len_end >= cu_q_lens_ref[num_seqs]
+  seq_buf_idx_ref[0] = lax.select(
+      jnp.logical_or(seq_idx >= num_seqs, is_last_active_q_blk), 0, seq_idx
+  )
   seq_buf_idx_ref[1] = buf_idx
   # acc_ref rows outside the packed query prefix are never written. Mask them
   # explicitly so inactive capacity has deterministic zeros rather than

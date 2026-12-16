@@ -1,0 +1,832 @@
+[
+  {
+    "op_name": "mla",
+    "category": "Attention & MLA",
+    "direction": "forward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.mla"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "mla/mla.py"
+    ],
+    "tilecpp_files": [
+      "mla/tilecpp/mla.cuh",
+      "mla/tilecpp/mla.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/mla.py",
+      "src/tilegym/ops/tilecpp/mla.cuh",
+      "src/tilegym/ops/tilecpp/mla.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_mla.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/mla_ref.py",
+    "pytorch_ref_entrypoints": [
+      "mla_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Causal Multi-Head Latent Attention prefill: softmax((Q @ K^T + QPE @ KPE^T) * scale + causal_mask) @ V with GQA head broadcasting",
+    "upstream_origin": "NVIDIA/TileGym (DeepSeek-V2 MLA prefill)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "float8_e5m2": {
+        "atol": 1e-1,
+        "rtol": 1e-1
+      }
+    },
+    "rationale": "Anchors the DeepSeek-V2 MLA family with dual-dialect (cuTile + tilecpp) flash-attention online softmax accumulating two matmuls (Q*K^T and QPE*KPE^T) into one score tile with GQA.",
+    "notes": "Inference-only: backward raises NotImplementedError in both cuTile and tilecpp. Causal-only in cuTile (asserts is_causal=True). KPE dim=64 is smaller than TPU 128-lane tile width and must be handled as a full-dim block. TileGym GPU test casts Q/K/QPE/KPE to fp16 for matmul; pytorch_references/mla_ref.py accumulates in fp32 for TPU-friendly bf16 verification."
+  },
+  {
+    "op_name": "mla_decoding",
+    "category": "Attention & MLA",
+    "direction": "forward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.mla_decoding",
+      "tilegym.ops.mla_decoding_split_kv"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "mla_decoding/mla_decoding.py",
+      "mla_decoding/mla_decoding_split_kv.py",
+      "mla_decoding/splitk_reduce.py",
+      "mla_decoding/mla_tile_config.py",
+      "mla_decoding/utils.py"
+    ],
+    "tilecpp_files": [
+      "mla_decoding/tilecpp/mla_decoding.cuh",
+      "mla_decoding/tilecpp/mla_decoding.py",
+      "mla_decoding/tilecpp/mla_decoding_split_kv.cuh",
+      "mla_decoding/tilecpp/mla_decoding_split_kv.py",
+      "mla_decoding/tilecpp/splitk_reduce.cuh",
+      "mla_decoding/tilecpp/splitk_reduce.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/mla_decoding.py",
+      "src/tilegym/ops/cutile/mla_decoding_split_kv.py",
+      "src/tilegym/ops/cutile/splitk_reduce.py",
+      "src/tilegym/ops/cutile/mla_tile_config.py",
+      "src/tilegym/ops/cutile/utils.py",
+      "src/tilegym/ops/tilecpp/mla_decoding.cuh",
+      "src/tilegym/ops/tilecpp/mla_decoding.py",
+      "src/tilegym/ops/tilecpp/mla_decoding_split_kv.cuh",
+      "src/tilegym/ops/tilecpp/mla_decoding_split_kv.py",
+      "src/tilegym/ops/tilecpp/splitk_reduce.cuh",
+      "src/tilegym/ops/tilecpp/splitk_reduce.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_mla_decoding.py",
+      "tests/ops/test_mla_decoding_split_kv.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/mla_decoding_ref.py",
+    "pytorch_ref_entrypoints": [
+      "mla_decoding_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Absorbed single-token MLA decode over shared K=V latent cache: (softmax((Q @ KV^T + QPE @ KPE^T) * sm_scale) @ KV, logsumexp / ln(2))",
+    "upstream_origin": "NVIDIA/TileGym (DeepSeek-V2 absorbed MLA decode + split-KV variant)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 log2-LSE and accumulation)",
+    "tilegym_test_tolerances": {
+      "float16": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "bfloat16": {
+        "atol": 2e-2,
+        "rtol": 2e-2
+      },
+      "float8_e5m2": {
+        "atol": 5e-1,
+        "rtol": 5e-1
+      }
+    },
+    "rationale": "Represents absorbed MLA decode (tall-skinny head-vs-KV matmul with shared K=V buffer and log2-LSE output). Merges mla_decoding_split_kv (+ splitk_reduce and mla_tile_config) as an alternate GPU source rather than spending two benchmark slots on the same mathematical function.",
+    "notes": "Inference-only: backward raises NotImplementedError. mla_decoding returns (o, l) where l is base-2 logsumexp; mla_decoding_split_kv returns o only (computing per-split partials reduced via splitk_reduce, sized by GPU SM count). TileGym functional tests run in float16, which Pallas TPU does not natively support; pytorch_references/mla_decoding_ref.py uses bfloat16."
+  },
+  {
+    "op_name": "gemma_attention",
+    "category": "Attention & MLA",
+    "direction": "forward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.gemma_attention"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "gemma_attention/gemma_attention.py"
+    ],
+    "tilecpp_files": [
+      "gemma_attention/tilecpp/gemma_attention.cuh",
+      "gemma_attention/tilecpp/gemma_attention.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/gemma_attention.py",
+      "src/tilegym/ops/tilecpp/gemma_attention.cuh",
+      "src/tilegym/ops/tilecpp/gemma_attention.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_gemma_attention.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/gemma_attention_ref.py",
+    "pytorch_ref_entrypoints": [
+      "gemma_attention_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "GQA prefill attention with tanh logit soft-cap (cap * tanh(logits / cap)), sliding-window masking, and optional causal mask",
+    "upstream_origin": "NVIDIA/TileGym (Gemma 3 attention)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "default": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      }
+    },
+    "rationale": "Dual-dialect (cuTile + tilecpp) attention exercising window-bounded KV loop skipping, transcendental tanh logit soft-capping inside the score path, and GQA.",
+    "notes": "Inference-only: backward raises NotImplementedError in both cuTile and tilecpp. Soft-cap is applied before causal/sliding-window masking. TileGym tests skip GPUs below SM90."
+  },
+  {
+    "op_name": "fmha",
+    "category": "Attention & MLA",
+    "direction": "both",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.fmha",
+      "tilegym.ops.fmha_backward"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "fmha/attention.py",
+      "fmha/utils.py"
+    ],
+    "tilecpp_files": [
+      "fmha/tilecpp/attention.cuh",
+      "fmha/tilecpp/attention.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/attention.py",
+      "src/tilegym/ops/cutile/utils.py",
+      "src/tilegym/ops/tilecpp/attention.cuh",
+      "src/tilegym/ops/tilecpp/attention.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_attention.py",
+      "tests/ops/experimental/test_attention_backward.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/fmha_ref.py",
+    "pytorch_ref_entrypoints": [
+      "fmha_ref",
+      "fmha_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Fused multi-head / grouped-query scaled dot-product attention with optional bottom-right causal mask (S_kv >= S_qo) and full backward (dQ, dK, dV)",
+    "upstream_origin": "NVIDIA/TileGym (FlashAttention forward + backward)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "forward_default": {
+        "atol": 5e-2,
+        "rtol": 1e-2
+      },
+      "forward_llm_perf": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "backward": {
+        "atol": 5e-2,
+        "rtol": 1e-2
+      },
+      "float8_e5m2": {
+        "atol": 3.0,
+        "rtol": 0.0
+      }
+    },
+    "rationale": "Swapped in for fmha_prefill_bsr (whose TileGym test uses cuDNN on GPU as its oracle). Provides the baseline FlashAttention control across both cuTile and tilecpp and adds the only attention backward pass in TileGym.",
+    "notes": "Training-capable: cuTile attention.py registers both fmha and fmha_backward (LSE-saving forward + preprocess, dKdV, and dQ kernels supporting GQA and irregular seq lengths). tilecpp/attention.py also implements backward, restricted to MHA only (H_q == H_kv) and S_qo % 64 == 0 due to unmasked atomic_add in dQ."
+  },
+  {
+    "op_name": "mamba2",
+    "category": "Linear Attention / SSM",
+    "direction": "both",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.mamba2_chunk_forward",
+      "tilegym.ops.mamba2_chunk_backward"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "mamba2/mamba2.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/mamba2.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_mamba2.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/mamba2_ref.py",
+    "pytorch_ref_entrypoints": [
+      "mamba2_ref",
+      "mamba2_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Mamba-2 Structured State Space Duality (SSD) chunked scan forward (out, final_state) and 7-gradient backward (dx, da, db, dc, dd, ddt, dinit_state)",
+    "upstream_origin": "NVIDIA/TileGym (Mamba-2 SSD; initial implementation credited to Jane Street in file docstring)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 activations with float32 a, d, init_state, final_state",
+    "tilegym_test_tolerances": {
+      "forward_out": {
+        "atol": 2e-2,
+        "rtol": 2e-2
+      },
+      "forward_final_state": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "backward_da_dd_dinit_state": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "backward_dx_dc": {
+        "atol": 4e-2,
+        "rtol": 4e-2
+      },
+      "backward_db": {
+        "atol": 5e-2,
+        "rtol": 4e-2
+      },
+      "backward_ddt": {
+        "atol": 8e-2,
+        "rtol": 8e-2
+      }
+    },
+    "rationale": "Major multi-kernel SSM training benchmark (2,021 lines, 7 @ct.kernel functions) combining chunked cumsum, inter-chunk state recurrence, layout-swapped matmuls, and a full 7-gradient backward pass.",
+    "notes": "TileGym's test_mamba2.py imports einops for its reference; pytorch_references/mamba2_ref.py is zero-einops pure PyTorch and was cross-verified in fp32 against TileGym's closed-form backward to <=1.7e-6 relative error. TileGym's own bf16 tolerances reach 8e-2 on ddt."
+  },
+  {
+    "op_name": "chunk_gated_delta_rule",
+    "category": "Linear Attention / SSM",
+    "direction": "forward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.chunk_gated_delta_rule"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "chunk_gated_delta_rule/chunk_gated_delta_rule.py"
+    ],
+    "tilecpp_files": [
+      "chunk_gated_delta_rule/tilecpp/chunk_gated_delta_rule.cuh",
+      "chunk_gated_delta_rule/tilecpp/chunk_gated_delta_rule.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/chunk_gated_delta_rule.py",
+      "src/tilegym/ops/tilecpp/chunk_gated_delta_rule.cuh",
+      "src/tilegym/ops/tilecpp/chunk_gated_delta_rule.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_chunk_gated_delta_rule.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/chunk_gated_delta_rule_ref.py",
+    "pytorch_ref_entrypoints": [
+      "chunk_gated_delta_rule_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Chunkwise Gated DeltaNet prefill (WY triangular solve + inter-chunk state recurrence), drop-in for Hugging Face torch_chunk_gated_delta_rule",
+    "upstream_origin": "NVIDIA/TileGym (Qwen3.5 / Hugging Face transformers qwen3_next)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 state and accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 2e-3,
+        "rtol": 5e-3
+      },
+      "bfloat16_correlated_keys_state": {
+        "atol": 3e-3,
+        "rtol": 5e-3
+      },
+      "float32_skipped_in_ci": {
+        "atol": 1e-3,
+        "rtol": 2e-3
+      }
+    },
+    "rationale": "Dual-dialect (cuTile + tilecpp) numerically sensitive multi-kernel pipeline testing in-kernel unit lower-triangular inversion (63-step forward substitution vs guarded Neumann squaring) and inter-chunk state recurrence.",
+    "notes": "Inference-only: backward raises NotImplementedError in both cuTile and tilecpp. TileGym skips fp32 tests due to known upstream failures under investigation, and skips tilecpp for K >= 256 due to shared memory limits. On TPU, matmul precision must be requested in float32 for the triangular solve to avoid bf16 rounding cancellation."
+  },
+  {
+    "op_name": "recurrent_gated_delta_rule",
+    "category": "Linear Attention / SSM",
+    "direction": "forward",
+    "complexity": "moderate",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.recurrent_gated_delta_rule"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "recurrent_gated_delta_rule/recurrent_gated_delta_rule.py",
+      "recurrent_gated_delta_rule/utils.py"
+    ],
+    "tilecpp_files": [
+      "recurrent_gated_delta_rule/tilecpp/recurrent_gated_delta_rule.cuh",
+      "recurrent_gated_delta_rule/tilecpp/recurrent_gated_delta_rule.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/recurrent_gated_delta_rule.py",
+      "src/tilegym/ops/cutile/utils.py",
+      "src/tilegym/ops/tilecpp/recurrent_gated_delta_rule.cuh",
+      "src/tilegym/ops/tilecpp/recurrent_gated_delta_rule.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_recurrent_gated_delta_rule.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/recurrent_gated_delta_rule_ref.py",
+    "pytorch_ref_entrypoints": [
+      "recurrent_gated_delta_rule_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Per-token sequential Gated DeltaNet recurrence: S_t = exp(g_t)*S_{t-1} + outer(k_t, beta_t*(v_t - k_t^T (exp(g_t)*S_{t-1}))), o_t = q_t^T S_t",
+    "upstream_origin": "NVIDIA/TileGym (Qwen3.5 / Hugging Face transformers qwen3_next decode)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 state and accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 2e-3,
+        "rtol": 5e-3
+      },
+      "float32": {
+        "atol": 1e-4,
+        "rtol": 1e-3
+      }
+    },
+    "rationale": "Dual-dialect (cuTile + tilecpp) decode counterpart of chunk_gated_delta_rule testing a strictly sequential carried-state recurrence and three GPU scheduling variants (plain, persistent grid-stride, decode vstream) that must be restructured onto a Pallas sequential grid axis.",
+    "notes": "Inference-only: backward raises NotImplementedError in both cuTile and tilecpp."
+  },
+  {
+    "op_name": "linear_attention_gdn_chunk",
+    "category": "Linear Attention / SSM",
+    "direction": "both",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "suites.fla",
+    "tilegym_public_api": [
+      "tilegym.suites.fla.ops.linear_attention_gdn_chunk"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "linear_attention_gdn_chunk/linear_attention_gdn_chunk.py",
+      "linear_attention_gdn_chunk/_host_utils.py",
+      "linear_attention_gdn_chunk/_tuning.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/suites/fla/cutile/linear_attention_gdn_chunk.py",
+      "src/tilegym/suites/fla/cutile/_host_utils.py",
+      "src/tilegym/suites/fla/cutile/_tuning.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/suites/fla/test_linear_attention_gdn_chunk.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/linear_attention_gdn_chunk_ref.py",
+    "pytorch_ref_entrypoints": [
+      "linear_attention_gdn_chunk_ref",
+      "linear_attention_gdn_chunk_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "FLA chunkwise Gated DeltaNet forward + full backward (dq, dk, dv, dg, dbeta, dh0) with GVA (HV % H == 0), optional fused L2 norm, fused beta sigmoid, fused gate (A_log, dt_bias), and varlen cu_seqlens",
+    "upstream_origin": "fla-org/flash-linear-attention (ported to cuTile in TileGym suites/fla)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 state and accumulation)",
+    "tilegym_test_tolerances": {
+      "metric": "rms_ratio (||test - ref||_2 / ||ref||_2)",
+      "forward": 2e-2,
+      "forward_large_kv": 1e-2,
+      "backward_all_grads": 5e-2
+    },
+    "rationale": "Swapped in for linear_attention_deltanet_chunk (which is an unregistered internal fast path with no standalone test and no numerical backward check). Adds a registered, 22-kernel FLA training pipeline with tested forward and backward passes.",
+    "notes": "Largest file in the suite (3,989 lines, 22 @ct.kernel functions). Public op arg order is (q, k, v, g, beta), matching pytorch_references/linear_attention_gdn_chunk_ref.py (note TileGym's internal test helper swaps beta and g). Uses RMS-ratio tolerances rather than elementwise atol/rtol."
+  },
+  {
+    "op_name": "moe",
+    "category": "MoE & Grouped GEMM",
+    "direction": "forward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.moe_interface.fused_moe",
+      "tilegym.ops.moe_interface.invoke_fused_moe_kernel",
+      "tilegym.ops.moe_interface.moe_align_block_size"
+    ],
+    "dialects": [
+      "cutile",
+      "tilecpp"
+    ],
+    "cutile_files": [
+      "moe/moe.py",
+      "moe/moe_align_block.py",
+      "moe/moe_interface.py",
+      "moe/silu_and_mul.py",
+      "moe/utils.py"
+    ],
+    "tilecpp_files": [
+      "moe/tilecpp/moe.cuh",
+      "moe/tilecpp/moe.py",
+      "moe/tilecpp/moe_align_block.cuh",
+      "moe/tilecpp/moe_align_block.py",
+      "moe/tilecpp/silu_and_mul.cuh",
+      "moe/tilecpp/silu_and_mul.py"
+    ],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/moe.py",
+      "src/tilegym/ops/cutile/moe_align_block.py",
+      "src/tilegym/ops/moe_interface.py",
+      "src/tilegym/ops/cutile/silu_and_mul.py",
+      "src/tilegym/ops/cutile/utils.py",
+      "src/tilegym/ops/tilecpp/moe.cuh",
+      "src/tilegym/ops/tilecpp/moe.py",
+      "src/tilegym/ops/tilecpp/moe_align_block.cuh",
+      "src/tilegym/ops/tilecpp/moe_align_block.py",
+      "src/tilegym/ops/tilecpp/silu_and_mul.cuh",
+      "src/tilegym/ops/tilecpp/silu_and_mul.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_moe.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/moe_ref.py",
+    "pytorch_ref_entrypoints": [
+      "moe_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "End-to-end top-k Mixture-of-Experts FFN: sum_k topk_weights[t,k] * (silu_and_mul(x[t] @ W1[e]^T) @ W2[e]^T)",
+    "upstream_origin": "NVIDIA/TileGym (vLLM-style fused MoE pipeline)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 1e-1,
+        "rtol": 1e-1
+      },
+      "float16": {
+        "atol": 5e-2,
+        "rtol": 5e-2
+      },
+      "float32": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "float8": {
+        "atol": 5e-1,
+        "rtol": 5e-1
+      }
+    },
+    "rationale": "End-to-end dual-dialect (cuTile + tilecpp) MoE inference pipeline with moe_align_block folded in (and silu_and_mul + moe_interface included verbatim) so token routing, block alignment, up-projection, gated activation, down-projection, and weighted reduction are evaluated as one coherent unit.",
+    "notes": "Inference-only. In cuTile, FP8 W8A8 scaling arguments are accepted but unused (tests skip FP8 on cuTile); tilecpp/moe.cuh implements FP8 scaling. moe/moe_interface.py is TileGym's verbatim dispatch driver (and upstream contains two unused *_torch helper functions alongside the dispatch glue)."
+  },
+  {
+    "op_name": "moe_actgrad_bwd",
+    "category": "MoE & Grouped GEMM",
+    "direction": "backward",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.moe_actgrad_bwd"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "moe_actgrad_bwd/moe_actgrad_bwd.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/moe_actgrad_bwd.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_moe_actgrad_bwd.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/moe_actgrad_bwd_ref.py",
+    "pytorch_ref_entrypoints": [
+      "moe_actgrad_fwd_ref",
+      "moe_actgrad_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "MoE down-projection backward: per-expert dy1 = dout[gather] @ W2^T, dh = act_bwd(h, dy1) * s, a_prime = act_fwd(h) * s, ds = sum(dy1 * act_fwd(h)) across 7 activations",
+    "upstream_origin": "NVIDIA/TileGym (SonicMoE-style _down_projection_backward_act)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 ds and accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      }
+    },
+    "rationale": "Dedicated pure-backward MoE training kernel combining ragged expert-gathered GEMM, fused 7-activation derivative epilogue, and cross-tile reduction (ct.atomic_add on GPU).",
+    "notes": "Host launch grid depends on runtime max_tokens_per_expert (TPU port must pad to static upper bound) and GPU cross-tile ds reduction uses ct.atomic_add (requires non-atomic reduction restructuring on Pallas TPU). All 7 activations (swiglu, geglu, reglu, silu, relu, gelu, relu_sq) verified against torch.autograd.grad in moe_actgrad_bwd_ref.py."
+  },
+  {
+    "op_name": "grouped_gemm",
+    "category": "MoE & Grouped GEMM",
+    "direction": "both",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "suites.unsloth",
+    "tilegym_public_api": [
+      "tilegym.suites.unsloth.ops.grouped_gemm"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "grouped_gemm/grouped_gemm.py",
+      "grouped_gemm/ct_ops.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/suites/unsloth/cutile/grouped_gemm.py",
+      "src/tilegym/suites/unsloth/cutile/ct_ops.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/suites/unsloth/test_grouped_gemm.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/grouped_gemm_ref.py",
+    "pytorch_ref_entrypoints": [
+      "grouped_gemm_ref",
+      "grouped_gemm_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Ragged MoE grouped GEMM driven by m_sizes: Y[slice_e] = X_gathered[slice_e] @ W[e]^T with optional token permutation and full backward (dX, dW)",
+    "upstream_origin": "unslothai/unsloth (ported to cuTile in TileGym suites/unsloth)",
+    "license": "MIT",
+    "upstream_license": "Apache-2.0",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "bfloat16": {
+        "atol": 5e-2,
+        "rtol": 5e-2
+      },
+      "float16": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "float32": {
+        "atol": 1e-5,
+        "rtol": 1e-5
+      }
+    },
+    "rationale": "Swapped in for ops/cutile/group_gemm (a forward-only list of dense GEMMs). Provides true ragged MoE grouped GEMM with forward, dX, and dW backward kernels and adds suites/unsloth representation.",
+    "notes": "Upstream TileGym quirks discovered during code audit: (1) _grouped_gemm_dW_kernel_ct (L490-498) flattens dW to (E*N, K) and scatters expert_idx*N + offs_n with check_bounds=True; when N % BLOCK_N != 0, offs_n >= N overflows into the next expert's rows (untested upstream because test_op_backward_W_grad only uses N in {64,128,256,512}); (2) permute_x=True and permute_y=True are implemented but untested in test_grouped_gemm.py, and fuse_mul_post=True raises NotImplementedError/assertion; (3) forward accepts 2D W (E*N, K) while backward always returns 3D dW (E, N, K) — pass 3D W (E, N, K). pytorch_references/grouped_gemm_ref.py implements exact ragged math without the upstream overflow bug."
+  },
+  {
+    "op_name": "fused_linear_cross_entropy",
+    "category": "Fused MLP / Loss / Norm",
+    "direction": "both",
+    "complexity": "complex",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "suites.liger",
+    "tilegym_public_api": [
+      "tilegym.suites.liger.ops.fused_linear_cross_entropy"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "fused_linear_cross_entropy/fused_linear_cross_entropy.py",
+      "fused_linear_cross_entropy/cross_entropy.py",
+      "fused_linear_cross_entropy/utils.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/suites/liger/cutile/fused_linear_cross_entropy.py",
+      "src/tilegym/suites/liger/cutile/cross_entropy.py",
+      "src/tilegym/suites/liger/cutile/utils.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/suites/liger/test_fused_linear_cross_entropy.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/fused_linear_cross_entropy_ref.py",
+    "pytorch_ref_entrypoints": [
+      "fused_linear_cross_entropy_ref",
+      "fused_linear_cross_entropy_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Chunked vocabulary projection + cross-entropy loss (with optional bias, class weights, ignore_index, label_smoothing, softcap, z-loss) and backward (dx, dw, dbias) without materializing full logits",
+    "upstream_origin": "linkedin/Liger-Kernel (ported to cuTile in TileGym suites/liger)",
+    "license": "MIT",
+    "upstream_license": "BSD-2-Clause",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 loss/softmax math)",
+    "tilegym_test_tolerances": {
+      "forward_half": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "forward_float32": {
+        "atol": 5e-3,
+        "rtol": 5e-3
+      },
+      "backward_chunked_half": {
+        "atol": 2e-2,
+        "rtol": 2e-2
+      },
+      "backward_chunked_float32": {
+        "atol": 5e-3,
+        "rtol": 5e-3
+      },
+      "backward_single_pass": {
+        "atol": 1e-1,
+        "rtol": 1e-1
+      }
+    },
+    "rationale": "Main LLM training-loss kernel, explicitly pinned to the registered suites/liger copy (full forward + backward) rather than ops/cutile/experimental (forward-only). Primary optimization goal is peak HBM memory reduction via chunked vocab projection + streaming logsumexp.",
+    "notes": "Projection matmuls run at host level (_input @ weight.t()) while cross_entropy.py provides the streaming cuTile cross-entropy kernel (_get_tuned_ce_kernel) and utils.py provides loss_normalization, addmm_f32_, scale_. Peak memory (not latency alone) is the primary metric for this op."
+  },
+  {
+    "op_name": "linear_gluact_linear",
+    "category": "Fused MLP / Loss / Norm",
+    "direction": "forward",
+    "complexity": "moderate",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "ops",
+    "tilegym_public_api": [
+      "tilegym.ops.linear_gluact_linear"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "linear_gluact_linear/linear_gluact_linear.py",
+      "linear_gluact_linear/matmul.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/ops/cutile/linear_gluact_linear.py",
+      "src/tilegym/ops/cutile/matmul.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/ops/test_linear_gluact_linear.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/linear_gluact_linear_ref.py",
+    "pytorch_ref_entrypoints": [
+      "linear_gluact_linear_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Gated MLP block: (act(x @ W_act^T + b_act) * (x @ W_noact^T + b_noact)) @ W2^T for act in {silu, relu, gelu, gelu-tanh}",
+    "upstream_origin": "NVIDIA/TileGym (FusedOlmo3MLP)",
+    "license": "MIT",
+    "upstream_license": "MIT",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 accumulation)",
+    "tilegym_test_tolerances": {
+      "float16": {
+        "atol": 1e-3,
+        "rtol": 5e-3
+      },
+      "float32": {
+        "atol": 1e-5,
+        "rtol": 3e-3
+      }
+    },
+    "rationale": "Cleanest dense dual-accumulator GEMM + GLU activation epilogue fusion probe in TileGym (followed by a second cuTile matmul down-projection).",
+    "notes": "Inference-only (forward kernel only). Calls tilegym.ops.cutile.matmul lazily for the second linear projection, so matmul.py is co-located verbatim."
+  },
+  {
+    "op_name": "fused_add_rms_norm",
+    "category": "Fused MLP / Loss / Norm",
+    "direction": "both",
+    "complexity": "simple",
+    "tilegym_commit": "81b3b24dbd19b7fe95f5b455acfcc3b4ef68ec63",
+    "tilegym_namespace": "suites.liger",
+    "tilegym_public_api": [
+      "tilegym.suites.liger.ops.fused_add_rms_norm"
+    ],
+    "dialects": [
+      "cutile"
+    ],
+    "cutile_files": [
+      "fused_add_rms_norm/fused_add_rms_norm.py",
+      "fused_add_rms_norm/utils.py"
+    ],
+    "tilecpp_files": [],
+    "upstream_tilegym_files": [
+      "src/tilegym/suites/liger/cutile/fused_add_rms_norm.py",
+      "src/tilegym/suites/liger/cutile/utils.py"
+    ],
+    "upstream_tilegym_test": [
+      "tests/suites/liger/test_fused_add_rms_norm.py"
+    ],
+    "pytorch_ref_file": "pytorch_references/fused_add_rms_norm_ref.py",
+    "pytorch_ref_entrypoints": [
+      "fused_add_rms_norm_ref",
+      "fused_add_rms_norm_bwd_ref",
+      "get_inputs"
+    ],
+    "pytorch_equivalent": "Fused residual add + RMSNorm: S = X + R, Y = S * rsqrt(mean(S^2) + eps) * (W + offset) with Llama/Gemma/none casting modes and backward (dX, dR, dW)",
+    "upstream_origin": "linkedin/Liger-Kernel (ported to cuTile in TileGym suites/liger)",
+    "license": "MIT",
+    "upstream_license": "BSD-2-Clause",
+    "gpu_executed": false,
+    "pytorch_ref_cpu_verified": true,
+    "pytorch_ref_test_dtype": "bfloat16 (float32 variance/rstd)",
+    "tilegym_test_tolerances": {
+      "forward_Y_half": {
+        "atol": 1e-2,
+        "rtol": 1e-2
+      },
+      "forward_Y_float32": {
+        "atol": 5e-3,
+        "rtol": 5e-3
+      },
+      "forward_S": {
+        "atol": 1e-5,
+        "rtol": 1e-5
+      },
+      "backward": {
+        "atol": 1e-1,
+        "rtol": 1e-1
+      }
+    },
+    "rationale": "Low-difficulty training anchor with verified forward and persistent two-stage backward kernels (per-block partial dW reduction reduced on host) across Llama, Gemma, and none casting modes.",
+    "notes": "XLA already fuses add + RMSNorm well on TPU, so this op serves primarily as a correctness/backward sanity anchor rather than a hard speedup benchmark."
+  }
+]
